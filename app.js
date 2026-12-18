@@ -214,10 +214,162 @@ function renderSummary(rows){
 }
 
 function parseCSVLine(line){const r=[];let cur="",quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"')quoted=!quoted;else if(ch===","&&!quoted){r.push(cur.trim());cur=""}else cur+=ch}r.push(cur.trim());return r}
-function importCSV(event){
-  const file=event.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const lines=reader.result.split(/\r?\n/).filter(Boolean);if(!lines.length)return;const header=lines.shift().split(",").map(x=>x.trim().toLowerCase());let added=0;lines.forEach(line=>{const values=parseCSVLine(line),obj={};header.forEach((h,i)=>obj[h]=values[i]||"");const roll=obj.rollno||obj.roll||"",name=obj.name||"";if(roll&&name&&!db.students.some(s=>String(s.rollNo)===String(roll))){db.students.push({id:makeId("STU"),rollNo:roll,name,className:obj.class||"",division:obj.division||"",email:obj.email||"",qrId:"STU-"+crypto.randomUUID()});added++}});save();renderStudents();renderStudentReportSelect();alert(`${added} students imported successfully.`)};reader.readAsText(file)
+f
+function importCSV(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    if (typeof XLSX === "undefined") {
+        alert("Excel library is not loaded. Connect to the internet and reload the app.");
+        event.target.value = "";
+        return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = function(e) {
+        try {
+            const workbook = XLSX.read(e.target.result, {
+                type: "array"
+            });
+
+            const sheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[sheetName];
+
+            const rows = XLSX.utils.sheet_to_json(worksheet, {
+                defval: "",
+                raw: false
+            });
+
+            if (!rows.length) {
+                alert("No student records found in the Excel file.");
+                return;
+            }
+
+            // Normalize Excel column headings
+            const normalize = value =>
+                String(value).toLowerCase().replace(/[^a-z0-9]/g, "");
+
+            const getValue = (row, names) => {
+                for (const key of Object.keys(row)) {
+                    if (names.includes(normalize(key))) {
+                        return String(row[key] ?? "").trim();
+                    }
+                }
+                return "";
+            };
+
+            const existingRolls = new Set(
+                db.students.map(s => String(s.rollNo).trim().toLowerCase())
+            );
+
+            let added = 0;
+            let skipped = 0;
+
+            rows.forEach(row => {
+                const roll = getValue(row, [
+                    "rollno", "rollnumber", "roll", "studentrollno"
+                ]);
+
+                const name = getValue(row, [
+                    "name", "studentname", "fullname"
+                ]);
+
+                const className = getValue(row, [
+                    "class", "classname", "standard"
+                ]);
+
+                const division = getValue(row, [
+                    "division", "div"
+                ]);
+
+                const email = getValue(row, [
+                    "email", "emailid", "studentemail"
+                ]);
+
+                if (!roll || !name) {
+                    skipped++;
+                    return;
+                }
+
+                const key = roll.toLowerCase();
+
+                if (existingRolls.has(key)) {
+                    skipped++;
+                    return;
+                }
+
+                db.students.push({
+                    id: makeId("STU"),
+                    rollNo: roll,
+                    name: name,
+                    className: className,
+                    division: division,
+                    email: email,
+                    qrId: "STU-" + crypto.randomUUID()
+                });
+
+                existingRolls.add(key);
+                added++;
+            });
+
+            save();
+            renderStudents();
+            renderStudentReportSelect();
+
+            alert(
+                "Import completed!\n\n" +
+                "Students added: " + added +
+                "\nStudents skipped: " + skipped
+            );
+
+        } catch (error) {
+            console.error("Excel import error:", error);
+            alert("Unable to read this file. Please check the Excel format.");
+        } finally {
+            event.target.value = "";
+        }
+    };
+
+    reader.onerror = function() {
+        alert("Unable to read the selected file.");
+        event.target.value = "";
+    };
+
+    reader.readAsArrayBuffer(file);
 }
-function downloadCSVTemplate(){const csv="rollNo,name,class,division,email\n1,Rahul Patil,10,A,rahul@example.com\n2,Priya Shah,10,A,priya@example.com";const a=document.createElement("a");a.href="data:text/csv;charset=utf-8,"+encodeURIComponent(csv);a.download="students_template.csv";a.click()}
+
+
+// Download a ready-made Excel template
+function downloadExcelTemplate() {
+    const data = [
+        {
+            RollNo: "101",
+            Name: "Rahul Patil",
+            Class: "BCA",
+            Division: "A",
+            Email: "rahul@gmail.com"
+        },
+        {
+            RollNo: "102",
+            Name: "Priya Shah",
+            Class: "BCA",
+            Division: "A",
+            Email: "priya@gmail.com"
+        }
+    ];
+
+    const worksheet = XLSX.utils.json_to_sheet(data);
+    const workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(
+        workbook,
+        worksheet,
+        "Students"
+    );
+
+    XLSX.writeFile(workbook, "students_template.xlsx");
+}
 
 function exportExcel(){
   const rows=filteredAttendance(),data=rows.map(a=>{const st=db.students.find(s=>s.id===a.studentId)||{},su=db.subjects.find(s=>s.id===a.subjectId)||{},se=db.sessions.find(s=>s.id===a.sessionId)||{};return{RollNo:st.rollNo||"",Name:st.name||"",Class:st.className||"",Division:st.division||"",Email:st.email||"",Subject:su.name||"",SubjectCode:su.code||"",Session:se.title||"",Date:a.date||"",Time:a.time||"",Status:a.status||""}});

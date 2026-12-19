@@ -16,7 +16,20 @@ function today(){return new Date().toISOString().slice(0,10)}
 function nowTime(){return new Date().toLocaleTimeString()}
 function msg(text,className=""){const el=document.getElementById("msg");el.textContent=text;el.className=className}
 function subjectMsg(text,className=""){const el=document.getElementById("subjectMsg");el.textContent=text;el.className=className}
+function togglePassword() {
+  const password = document.getElementById("teacherPassword");
+  const icon = document.getElementById("eyeIcon");
 
+  if (!password || !icon) return;
+
+  if (password.type === "password") {
+    password.type = "text";
+    icon.textContent = "🙈";
+  } else {
+    password.type = "password";
+    icon.textContent = "👁";
+  }
+}
 function teacherLogin(event){
   event.preventDefault();
   const u=document.getElementById("teacherUsername").value.trim(),p=document.getElementById("teacherPassword").value;

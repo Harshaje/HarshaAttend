@@ -87,10 +87,54 @@ function sendEmail(studentId){
 }
 
 function addSubject(){
-  const code=document.getElementById("subjectCode").value.trim(),name=document.getElementById("subjectName").value.trim();
-  if(!name)return subjectMsg("Subject name is required.","error");
-  if(db.subjects.some(s=>s.name.toLowerCase()===name.toLowerCase()))return subjectMsg("Subject already exists.","error");
-  db.subjects.push({id:makeId("SUB"),code,name});save();document.getElementById("subjectCode").value="";document.getElementById("subjectName").value="";subjectMsg("Subject added successfully.","ok");renderSubjects();renderSubjectSelects()
+
+  const code = document.getElementById("subjectCode").value.trim();
+  const name = document.getElementById("subjectName").value.trim();
+
+  const rollNumbers = document
+    .getElementById("subjectRolls")
+    .value
+    .split(",")
+    .map(r => r.trim())
+    .filter(Boolean);
+
+  if(!name)
+    return subjectMsg("Subject name is required.","error");
+
+  if(db.subjects.some(s =>
+    s.name.toLowerCase() === name.toLowerCase()
+  ))
+    return subjectMsg("Subject already exists.","error");
+
+  const students = rollNumbers.map(roll =>
+    db.students.find(s =>
+      String(s.rollNo).toLowerCase() === roll.toLowerCase()
+    )
+  );
+
+  if(!rollNumbers.length)
+    return subjectMsg("Enter at least one student roll number.","error");
+
+  if(students.some(s => !s))
+    return subjectMsg("One or more roll numbers were not found.","error");
+
+  db.subjects.push({
+    id: makeId("SUB"),
+    code,
+    name,
+    studentIds: students.map(s => s.id)
+  });
+
+  save();
+
+  document.getElementById("subjectCode").value = "";
+  document.getElementById("subjectName").value = "";
+  document.getElementById("subjectRolls").value = "";
+
+  subjectMsg("Subject and students assigned successfully.","ok");
+
+  renderSubjects();
+  renderSubjectSelects();
 }
 function renderSubjects(){
   const c=document.getElementById("subjectList");if(!db.subjects.length){c.innerHTML="<p>No subjects added.</p>";return}
@@ -176,6 +220,18 @@ function markAttendance(qr){
   const student=db.students.find(s=>s.qrId===qr);
   if(!student){document.getElementById("scanMsg").textContent="Unknown student QR.";return}
   if(db.attendance.some(a=>a.studentId===student.id&&a.subjectId===activeSession.subjectId&&a.date===activeSession.date)){document.getElementById("scanMsg").textContent=`Already marked for ${student.name} in this subject today.`;return}
+    const subject = db.subjects.find(
+    s => s.id === activeSession.subjectId
+  );
+
+  if (
+    Array.isArray(subject?.studentIds) &&
+    !subject.studentIds.includes(student.id)
+  ) {
+    document.getElementById("scanMsg").textContent =
+      "This student is not assigned to this subject.";
+    return;
+  }
   const now=new Date();
   db.attendance.push({id:makeId("ATT"),studentId:student.id,sessionId:activeSession.id,subjectId:activeSession.subjectId,date:activeSession.date,time:now.toLocaleTimeString(),status:"Present"});
   save();document.getElementById("scanMsg").textContent=`Present: ${student.name} • ${now.toLocaleTimeString()}`;renderToday();renderReport()
@@ -213,8 +269,20 @@ function renderSummary(rows){
   summary.innerHTML=`<p><b>Subject:</b> ${esc(subjectId?((db.subjects.find(s=>s.id===subjectId)||{}).name||""):"All Subjects")} &nbsp; <b>Period:</b> ${esc(reportPeriodLabel())}</p><div class="summaryCards"><div class="summaryCard"><b>Total Classes</b><strong>${sessions.length}</strong></div><div class="summaryCard"><b>Total Students</b><strong>${students.length}</strong></div><div class="summaryCard"><b>Attendance Records</b><strong>${rows.length}</strong></div></div><div class="tableWrap"><table><thead><tr><th>Roll</th><th>Student</th><th>Present</th><th>Total Classes</th><th>Attendance %</th></tr></thead><tbody>${data.map(x=>`<tr><td>${esc(x.student.rollNo)}</td><td>${esc(x.student.name)}</td><td>${x.present}</td><td>${x.total}</td><td><strong>${x.pct}%</strong></td></tr>`).join("")}</tbody></table></div>`
 }
 
-function parseCSVLine(line){const r=[];let cur="",quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"')quoted=!quoted;else if(ch===","&&!quoted){r.push(cur.trim());cur=""}else cur+=ch}r.push(cur.trim());return r}
-f
+function parseCSVLine(line){
+  const r=[];
+  let cur="",quoted=false;
+  for(let i=0;i<line.length;i++){
+    const ch=line[i];
+    if(ch==='"')quoted=!quoted;
+    else if(ch===","&&!quoted){r.push(cur.trim());cur=""}
+    else cur+=ch
+  }
+  r.push(cur.trim());
+  return r
+}
+
+function importCSV(event) {
 function importCSV(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -389,3 +457,20 @@ document.addEventListener("DOMContentLoaded",()=>{
   ["fromDate","toDate","reportSubject","reportStudent"].forEach(id=>document.getElementById(id).addEventListener("change",renderReport));
   if(isTeacherLoggedIn()){document.getElementById("loginPage").classList.add("hidden");document.getElementById("appShell").classList.remove("hidden");initialiseApplication()}
 });
+  function togglePassword(){
+
+  const password = document.getElementById("teacherPassword");
+  const icon = document.getElementById("eyeIcon");
+
+  if(password.type === "password"){
+
+    password.type = "text";
+    icon.textContent = "🙈";
+
+  } else {
+
+    password.type = "password";
+    icon.textContent = "👁";
+
+  }
+}

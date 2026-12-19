@@ -27,8 +27,28 @@
     <form onsubmit="teacherLogin(event)">
       <label>Username</label>
       <input id="teacherUsername" autocomplete="username" placeholder="Teacher username" required>
-      <label>Password</label>
-      <input id="teacherPassword" type="password" autocomplete="current-password" placeholder="Teacher password" required>
+     <label>Password</label>
+
+<div class="password-wrapper">
+
+  <input
+    id="teacherPassword"
+    type="password"
+    autocomplete="current-password"
+    placeholder="Teacher password"
+    required
+  >
+
+  <button
+    type="button"
+    class="password-toggle"
+    onclick="togglePassword()"
+    aria-label="Show password"
+  >
+    <span id="eyeIcon">👁</span>
+  </button>
+
+</div>
       <button class="primary loginBtn" type="submit">Login</button>
       <p id="loginMsg"></p>
     </form>
@@ -105,6 +125,10 @@
     <h3>Available Subjects</h3>
     <div id="subjectList"></div>
   </div>
+  <input
+  id="subjectRolls"
+  placeholder="Student Roll Numbers (101,102,105)"
+>
 </section>
 
 <section id="scan" class="page hidden">
